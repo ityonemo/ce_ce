@@ -15,6 +15,13 @@ defmodule CeCe.ClaudeArgsTest do
     assert "--verbose" in args
   end
 
+  test "continue: false starts a new session instead of continuing" do
+    args = CeCe.claude_args(continue: false)
+
+    refute "--continue" in args
+    assert "--input-format" in args
+  end
+
   test "no permission-prompt flag by default" do
     refute "--permission-prompt-tool" in CeCe.claude_args([])
   end
