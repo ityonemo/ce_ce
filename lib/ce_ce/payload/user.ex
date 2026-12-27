@@ -15,11 +15,15 @@ defmodule CeCe.Payload.User do
           uuid: String.t() | nil,
           parent_tool_use_id: String.t() | nil,
           timestamp: String.t() | nil,
+          is_synthetic: boolean() | nil,
           message: Message.t()
         }
 
-  @derive JSON.Encoder
-  defstruct @required_fields ++ [:session_id, :uuid, :parent_tool_use_id, :timestamp, type: :user]
+  # `is_synthetic` is the CLI's `isSynthetic`: true on a user message the CLI
+  # wrote itself rather than one a person or a tool sent, such as the summary
+  # it injects after compacting the conversation. It is nil when absent.
+  defstruct @required_fields ++
+              [:session_id, :uuid, :parent_tool_use_id, :timestamp, :is_synthetic, type: :user]
 
   @doc """
   Builds an outbound user message envelope wrapping `content` (a string, or a
@@ -44,7 +48,23 @@ defmodule CeCe.Payload.User do
       uuid: Map.get(json, "uuid"),
       parent_tool_use_id: Map.get(json, "parent_tool_use_id"),
       timestamp: Map.get(json, "timestamp"),
+      is_synthetic: Map.get(json, "isSynthetic"),
       message: json |> Map.fetch!("message") |> Message.parse()
     }
+  end
+
+  defimpl JSON.Encoder do
+    # Encode `is_synthetic` under the CLI's own key, and leave it out when it
+    # is nil, so an outbound message does not carry it at all.
+    def encode(user, encoder) do
+      fields = user |> Map.from_struct() |> Map.delete(:is_synthetic)
+
+      fields =
+        if user.is_synthetic == nil,
+          do: fields,
+          else: Map.put(fields, :isSynthetic, user.is_synthetic)
+
+      JSON.Encoder.Map.encode(fields, encoder)
+    end
   end
 end
