@@ -41,6 +41,8 @@ defmodule CeCe do
 
   - `:cwd` - Working directory for Claude Code (default: `File.cwd!()`)
   - `:name` - GenServer name registration
+  - `:continue` - `false` to start a new session rather than continue the
+    most recent one in `:cwd` (`--continue`). Default `true`.
   - `:system_prompt` - Optional system prompt passed to Claude CLI
   - `:model` - Optional model override (`--model`); atom or string alias
   - `:disallowed_tools` - Optional list of tool names to deny
@@ -152,12 +154,20 @@ defmodule CeCe do
   # The argv for the `claude` subprocess. Public for unit testing (the fake
   # transport only captures the command name, not its args).
   def claude_args(opts) do
-    ~w[--continue --output-format stream-json --input-format stream-json --verbose] ++
+    continue(opts) ++
+      ~w[--output-format stream-json --input-format stream-json --verbose] ++
       permission_prompt(opts) ++
       system_prompt(opts) ++
       model(opts) ++
       disallowed_tools(opts) ++
       settings(opts)
+  end
+
+  # By default the CLI continues the most recent session in the cwd.
+  # `continue: false` starts a new one instead; a later start with the
+  # default then continues that new session, as it is now the most recent.
+  defp continue(opts) do
+    if Keyword.get(opts, :continue, true), do: ["--continue"], else: []
   end
 
   # The callback-module `handler` is a keyword list; carry `:fake` into it so
